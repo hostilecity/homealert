@@ -17,7 +17,7 @@ Current scope:
 
 ### Prerequisites
 
-- Ruby 3.4.10 (via [chruby](https://github.com/postmodern/chruby) + [ruby-install](https://github.com/postmodern/ruby-install))
+- Ruby 3.4.13 (via [chruby](https://github.com/postmodern/chruby) + [ruby-install](https://github.com/postmodern/ruby-install))
 - PostgreSQL
 - A Google OAuth2 client ([console.cloud.google.com](https://console.cloud.google.com))
 
@@ -139,6 +139,15 @@ Each browser or installed PWA registers its own subscription, and every event is
 ### Push notifications on iOS
 
 iOS requires the app to be installed as a PWA (Add to Home Screen) before push notifications are delivered. Safari 16.4+ on iOS supports Web Push for installed PWAs.
+
+### Error reporting
+
+Errors go to Sentry when `SENTRY_DSN` is set (a GitHub secret the deploy passes on); without it, as in development, test and CI, nothing is sent. Unhandled request and job errors are sent, and errors the app handles itself, such as an unexpected failure capturing a snapshot.
+
+- No personal data: no IP address, cookies, query string, request body or user details; request headers go with credential and address headers filtered, and a `Rails.error.report` context is filtered like the log. No source lines or local variables.
+- Exception messages are withheld (the class and backtrace are sent), because the camera's password travels in its request URL and an error about that request can quote it.
+- At most 10 events of one kind an hour, and 30 a day, per process, so a noisy error can't use up the Sentry quota the owner's apps share.
+- `SENTRY_ENVIRONMENT` (default: the Rails environment) and `APP_REVISION` (the deployed commit, set by the deploy) label the events.
 
 ## Webhooks
 

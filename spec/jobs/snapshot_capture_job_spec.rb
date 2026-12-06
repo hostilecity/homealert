@@ -105,5 +105,11 @@ RSpec.describe SnapshotCaptureJob, type: :job do
       expect { described_class.perform_now(event.id) }
         .to have_enqueued_job(PushNotificationJob).with(event.id)
     end
+
+    it "reports the error to the error tracker (Rails.error, Sentry when it is set up)" do
+      allow(Rails.error).to receive(:report).and_call_original
+      described_class.perform_now(event.id)
+      expect(Rails.error).to have_received(:report).with(kind_of(StandardError), hash_including(handled: true, source: "snapshots"))
+    end
   end
 end
