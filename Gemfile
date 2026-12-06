@@ -27,6 +27,10 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 gem "solid_cache"
 gem "solid_queue"
 
+# Error reporting: on only when SENTRY_DSN is set (docs in README, "Error reporting")
+gem "sentry-ruby", "~> 7.3"
+gem "sentry-rails", "~> 7.3"
+
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 

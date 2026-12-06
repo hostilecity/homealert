@@ -57,6 +57,8 @@ jobs:
           REOLINK_CHANNEL: ${{ secrets.REOLINK_CHANNEL }}
           REOLINK_SCHEME: ${{ secrets.REOLINK_SCHEME }}
           SNAPSHOT_RETENTION_DAYS: ${{ secrets.SNAPSHOT_RETENTION_DAYS }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          APP_REVISION: ${{ github.sha }}
         run: |
           ssh ${{ env.TARGET_VM_USER }}@${{ env.TARGET_VM_HOST }} "
             cd ${{ env.DEPLOY_DIR }} && \
@@ -93,6 +95,8 @@ jobs:
               -e REOLINK_CHANNEL='$REOLINK_CHANNEL' \
               -e REOLINK_SCHEME='$REOLINK_SCHEME' \
               -e SNAPSHOT_RETENTION_DAYS='$SNAPSHOT_RETENTION_DAYS' \
+              -e SENTRY_DSN='$SENTRY_DSN' \
+              -e APP_REVISION='$APP_REVISION' \
               -e SOLID_QUEUE_IN_PUMA='true' \
               ${{ env.APP_NAME }}:latest
           "

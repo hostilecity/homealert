@@ -35,5 +35,6 @@ class SnapshotCaptureJob < ApplicationJob
     Rails.logger.error("SnapshotCaptureJob: failed to capture snapshot for event #{event.id}: #{e.message}")
   rescue StandardError => e
     Rails.logger.error("SnapshotCaptureJob: unexpected error capturing snapshot for event #{event.id}: #{e.class} #{e.message}")
+    Rails.error.report(e, handled: true, source: "snapshots") # to Sentry when it is set up
   end
 end
