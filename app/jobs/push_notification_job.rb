@@ -5,6 +5,13 @@ class PushNotificationJob < ApplicationJob
   # offline, but drop it once it is no longer timely.
   TTL_SECONDS = 5.minutes.to_i
 
+  # The VAPID `sub` claim. Apple's push service (web.push.apple.com) rejects a
+  # token whose subject isn't a real https: URL or mailto: address — a
+  # placeholder such as mailto:…@homealert.local or localhost gets a 403
+  # BadJwtToken, so iPhones and iPads silently receive nothing while Chrome
+  # and Firefox, which don't check, keep working.
+  DEFAULT_VAPID_SUBJECT = "https://security-vm.hostilecity.net".freeze
+
   def perform(event_id)
     event = Event.find_by(id: event_id)
     return unless event
@@ -25,7 +32,7 @@ class PushNotificationJob < ApplicationJob
     )
 
     vapid = {
-      subject:     "mailto:admin@homealert.local",
+      subject:     vapid_subject,
       public_key:  vapid_public_key,
       private_key: vapid_private_key
     }
@@ -40,6 +47,10 @@ class PushNotificationJob < ApplicationJob
   end
 
   private
+
+  def vapid_subject
+    ENV["VAPID_SUBJECT"].presence || DEFAULT_VAPID_SUBJECT
+  end
 
   def snapshot_url(event)
     return unless event.snapshot.attached?
@@ -71,6 +82,13 @@ class PushNotificationJob < ApplicationJob
     subscription.destroy
   rescue WebPush::ResponseError => e
     Rails.logger.error("PushNotificationJob: WebPush response error for subscription #{subscription.id}: #{e.message} (#{e.response&.code})")
+    # A push service refusing every send (bad VAPID token, rate limit, outage)
+    # is otherwise invisible: the job succeeds and nothing arrives.
+    Rails.error.report(e, handled: true, source: "push_notifications", context: {
+      subscription_id: subscription.id,
+      push_host:       e.host,
+      status:          e.response&.code
+    })
   rescue WebPush::Error => e
     Rails.logger.error("PushNotificationJob: WebPush error for subscription #{subscription.id}: #{e.message}")
   rescue ArgumentError => e

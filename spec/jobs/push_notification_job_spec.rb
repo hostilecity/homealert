@@ -225,6 +225,31 @@ RSpec.describe PushNotificationJob, type: :job do
   end
 
   # ------------------------------------------------------------------ #
+  # VAPID subject                                                        #
+  # ------------------------------------------------------------------ #
+  describe "VAPID subject" do
+    before { create(:notification_preference, user: user, doorbell_pressed: true, motion_detected: true) }
+
+    def sent_subject
+      subject = nil
+      expect(WebPush).to have_received(:payload_send) { |args| subject = args[:vapid][:subject] }
+      subject
+    end
+
+    it "defaults to a real https URL, which Apple's push service accepts" do
+      described_class.perform_now(event.id)
+      expect(sent_subject).to eq(described_class::DEFAULT_VAPID_SUBJECT)
+      expect(URI.parse(sent_subject).scheme).to eq("https")
+    end
+
+    it "uses VAPID_SUBJECT when it is set" do
+      stub_const("ENV", ENV.to_hash.merge("VAPID_SUBJECT" => "mailto:ops@hostilecity.net"))
+      described_class.perform_now(event.id)
+      expect(sent_subject).to eq("mailto:ops@hostilecity.net")
+    end
+  end
+
+  # ------------------------------------------------------------------ #
   # Delivery options                                                     #
   # ------------------------------------------------------------------ #
   describe "delivery options" do
@@ -268,6 +293,12 @@ RSpec.describe PushNotificationJob, type: :job do
 
     it "does not re-raise the error" do
       expect { described_class.perform_now(event.id) }.not_to raise_error
+    end
+
+    it "does not report it, since an expired subscription is routine" do
+      allow(Rails.error).to receive(:report)
+      described_class.perform_now(event.id)
+      expect(Rails.error).not_to have_received(:report)
     end
   end
 
@@ -315,6 +346,31 @@ RSpec.describe PushNotificationJob, type: :job do
     it "does not destroy the subscription" do
       expect { described_class.perform_now(event.id) }
         .not_to change(PushSubscription, :count)
+    end
+  end
+
+  describe "when the push service rejects the VAPID token (Apple 403 BadJwtToken)" do
+    include_context "with preference enabled"
+
+    let(:forbidden) { double("response", code: "403", body: '{"reason":"BadJwtToken"}') }
+
+    before do
+      subscription.update!(endpoint: "https://web.push.apple.com/QEbP-example")
+      allow(WebPush).to receive(:payload_send).and_raise(WebPush::Unauthorized.new(forbidden, "web.push.apple.com"))
+      allow(Rails.error).to receive(:report).and_call_original
+    end
+
+    it "reports the error to the error tracker (Rails.error, Sentry when it is set up)" do
+      described_class.perform_now(event.id)
+      expect(Rails.error).to have_received(:report).with(
+        kind_of(WebPush::Unauthorized),
+        hash_including(handled: true, source: "push_notifications",
+                       context: hash_including(subscription_id: subscription.id, push_host: "web.push.apple.com", status: "403"))
+      )
+    end
+
+    it "keeps the subscription, since the fault is on the server side" do
+      expect { described_class.perform_now(event.id) }.not_to change(PushSubscription, :count)
     end
   end
 
