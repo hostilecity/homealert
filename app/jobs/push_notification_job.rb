@@ -86,7 +86,7 @@ class PushNotificationJob < ApplicationJob
     # is otherwise invisible: the job succeeds and nothing arrives.
     Rails.error.report(e, handled: true, source: "push_notifications", context: {
       subscription_id: subscription.id,
-      push_host:       URI.parse(subscription.endpoint).host,
+      push_host:       e.host,
       status:          e.response&.code
     })
   rescue WebPush::Error => e

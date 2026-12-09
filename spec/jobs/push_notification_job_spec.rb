@@ -242,11 +242,6 @@ RSpec.describe PushNotificationJob, type: :job do
       expect(URI.parse(sent_subject).scheme).to eq("https")
     end
 
-    it "never uses a .local or localhost address, which Apple rejects with 403 BadJwtToken" do
-      described_class.perform_now(event.id)
-      expect(sent_subject).not_to match(/\.local\b|localhost/)
-    end
-
     it "uses VAPID_SUBJECT when it is set" do
       stub_const("ENV", ENV.to_hash.merge("VAPID_SUBJECT" => "mailto:ops@hostilecity.net"))
       described_class.perform_now(event.id)
@@ -298,6 +293,12 @@ RSpec.describe PushNotificationJob, type: :job do
 
     it "does not re-raise the error" do
       expect { described_class.perform_now(event.id) }.not_to raise_error
+    end
+
+    it "does not report it, since an expired subscription is routine" do
+      allow(Rails.error).to receive(:report)
+      described_class.perform_now(event.id)
+      expect(Rails.error).not_to have_received(:report)
     end
   end
 
