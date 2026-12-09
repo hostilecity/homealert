@@ -24,7 +24,7 @@ class ApplicationController < ActionController::Base
     return @current_user if defined?(@current_user)
 
     user = User.find_by(id: session[:user_id]) if session[:user_id]
-    @current_user = user if user && User.allowed?(user.email)
+    @current_user = (user if user && User.allowed?(user.email))
   end
   helper_method :current_user
 end

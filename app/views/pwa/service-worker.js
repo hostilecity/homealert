@@ -47,7 +47,9 @@ self.addEventListener("notificationclick", (event) => {
   const path = event.notification.data?.path || "/"
 
   // Reuse an open HomeAlert window, sending it to the event's page; open one
-  // only when the app isn't running. Either way the tap lands on that event.
+  // only when the app isn't running. iOS Home Screen apps don't always deliver
+  // notificationclick (WebKit bugs 268797, 263687), so there the tap may just
+  // bring the app forward.
   event.waitUntil((async () => {
     const clientList = await clients.matchAll({ type: "window", includeUncontrolled: true })
     const target     = new URL(path, self.location.origin).href
@@ -57,8 +59,9 @@ self.addEventListener("notificationclick", (event) => {
       if (client.url === target) return client.focus()
       if ("navigate" in client) {
         try {
-          const navigated = await client.navigate(target)
-          return (navigated || client).focus()
+          // Focus first: permission to focus a window can lapse after an await.
+          await client.focus()
+          return await client.navigate(target)
         } catch {
           // Not navigable (e.g. not controlled yet) — fall through to openWindow.
         }

@@ -12,4 +12,12 @@
 #
 # The key is the name Rails already used, so deploying this keeps everyone's
 # current sign-in (without it, session_store renames the cookie to _session_id).
-Rails.application.config.session_store :cookie_store, key: "_homealert_session", expire_after: 400.days
+#
+# Secure in production, so this long-lived cookie never travels over plain
+# HTTP (the host also answers HTTP, for the webhooks). Sign-in already depends
+# on Rails seeing browser requests as HTTPS: Google only accepts https:
+# redirect URIs for hosts other than localhost.
+Rails.application.config.session_store :cookie_store,
+  key:          "_homealert_session",
+  expire_after: 400.days,
+  secure:       Rails.env.production?

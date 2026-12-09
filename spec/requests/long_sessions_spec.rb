@@ -69,7 +69,9 @@ RSpec.describe "Long-lived sessions", type: :request do
     end
 
     it "does not remember background requests such as the feed poll" do
-      get events_feed_path(poll: 1), xhr: true
+      # Exactly what feed_controller.js sends: fetch() with X-Requested-With
+      # and the default Accept: */*.
+      get events_feed_path(poll: 1), headers: { "X-Requested-With" => "XMLHttpRequest", "Accept" => "*/*" }
       get "/auth/google_oauth2/callback"
       expect(response).to redirect_to(root_path)
     end
