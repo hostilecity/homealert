@@ -27,7 +27,7 @@ class PushNotificationJob < ApplicationJob
     payload = JSON.generate(
       title: notification_title(event),
       body:  event.device_name,
-      path:  "/",
+      path:  Rails.application.routes.url_helpers.event_path(event),
       image: snapshot_url(event)
     )
 
@@ -40,6 +40,9 @@ class PushNotificationJob < ApplicationJob
     # A user may have many devices registered; every one of them must be
     # attempted, and a failure on one must never abort delivery to the rest.
     PushSubscription.includes(:user).find_each do |subscription|
+      # Removing someone from ALLOWED_EMAILS cuts off their alerts (and the
+      # snapshot links in them) as well as their sign-in.
+      next unless User.allowed?(subscription.user.email)
       next unless enabled_for?(subscription.user, event.event_type)
 
       deliver(subscription, payload, vapid, event)

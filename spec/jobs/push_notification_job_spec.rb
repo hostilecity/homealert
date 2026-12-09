@@ -17,6 +17,8 @@ RSpec.describe PushNotificationJob, type: :job do
       "VAPID_PRIVATE_KEY" => vapid_private_key
     ))
     allow(WebPush).to receive(:payload_send).and_return(nil)
+    # Every user here is allowed unless a test says otherwise.
+    allow(User).to receive(:allowed?).and_return(true)
     subscription # ensure the subscription record is persisted
   end
 
@@ -111,6 +113,13 @@ RSpec.describe PushNotificationJob, type: :job do
       end
     end
 
+    it "links the notification to the event's own page" do
+      described_class.perform_now(event.id)
+      expect(WebPush).to have_received(:payload_send) do |args|
+        expect(JSON.parse(args[:message])["path"]).to eq("/events/#{event.id}")
+      end
+    end
+
     it "omits the image field when the event has no snapshot attached" do
       described_class.perform_now(event.id)
       expect(WebPush).to have_received(:payload_send) do |args|
@@ -162,6 +171,27 @@ RSpec.describe PushNotificationJob, type: :job do
     it "skips that subscriber for a motion_detected event" do
       described_class.perform_now(event.id)
       expect(WebPush).not_to have_received(:payload_send)
+    end
+  end
+
+  describe "when a subscriber is no longer in ALLOWED_EMAILS" do
+    let(:removed) { create(:user) }
+
+    before do
+      create(:push_subscription, user: removed)
+      create(:notification_preference, user: user,    doorbell_pressed: true, motion_detected: true)
+      create(:notification_preference, user: removed, doorbell_pressed: true, motion_detected: true)
+      stub_const("ENV", ENV.to_hash.merge(
+        "VAPID_PUBLIC_KEY" => vapid_public_key, "VAPID_PRIVATE_KEY" => vapid_private_key,
+        "ALLOWED_EMAILS"   => user.email
+      ))
+      allow(User).to receive(:allowed?).and_call_original
+    end
+
+    it "sends to allowed users only" do
+      described_class.perform_now(event.id)
+      expect(WebPush).to have_received(:payload_send).once
+      expect(WebPush).to have_received(:payload_send).with(hash_including(endpoint: subscription.endpoint))
     end
   end
 
