@@ -81,6 +81,7 @@ HomeAlert uses the Web Push protocol (VAPID) to deliver push notifications to su
 |---|---|
 | `VAPID_PUBLIC_KEY` | VAPID public key (URL-safe base64) |
 | `VAPID_PRIVATE_KEY` | VAPID private key (URL-safe base64) |
+| `VAPID_SUBJECT` | Optional. Contact sent to push services, as an `https:` URL or `mailto:` address. Default: `https://security-vm.hostilecity.net` |
 
 **Generate a key pair:**
 
@@ -97,6 +98,7 @@ VAPID_PRIVATE_KEY=generated-private-key
 
 - Keys must remain stable — changing them invalidates all existing push subscriptions.
 - Keep `VAPID_PRIVATE_KEY` secret.
+- `VAPID_SUBJECT` must be a real URL or address. Apple's push service rejects placeholders such as `mailto:admin@example.local` or `localhost` with `403 BadJwtToken`, so iPhones and iPads get nothing while Android and desktop browsers keep working. A push service refusing a send is reported to Sentry (see Error reporting).
 
 ### Camera snapshots (ReoLink)
 
@@ -145,7 +147,7 @@ Tapping a notification opens that event's page (`/events/:id`) with its snapshot
 
 ### Error reporting
 
-Errors go to Sentry when `SENTRY_DSN` is set (a GitHub secret the deploy passes on); without it, as in development, test and CI, nothing is sent. Unhandled request and job errors are sent, and errors the app handles itself, such as an unexpected failure capturing a snapshot.
+Errors go to Sentry when `SENTRY_DSN` is set (a GitHub secret the deploy passes on); without it, as in development, test and CI, nothing is sent. Unhandled request and job errors are sent, and errors the app handles itself, such as an unexpected failure capturing a snapshot or a push service refusing a notification.
 
 - No personal data: no IP address, cookies, query string, request body or user details; request headers go with credential and address headers filtered, and a `Rails.error.report` context is filtered like the log. No source lines or local variables.
 - Exception messages are withheld (the class and backtrace are sent), because the camera's password travels in its request URL and an error about that request can quote it.
