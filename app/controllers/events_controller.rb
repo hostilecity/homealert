@@ -1,6 +1,15 @@
 class EventsController < ApplicationController
   FEED_LIMIT = 10
 
+  layout "authenticated", only: :show
+
+  def show
+    @event = Event.with_attached_snapshot.find(params[:id])
+  rescue ActiveRecord::RecordNotFound
+    # Snapshot retention or a cleanup may have removed it since the alert.
+    redirect_to root_path, alert: "That event is no longer available."
+  end
+
   def feed
     if params[:poll].present?
       # Polling: re-render the full feed list so the DOM is always consistent.

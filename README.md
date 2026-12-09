@@ -71,6 +71,7 @@ ALLOWED_EMAILS=alice@example.com,bob@example.com
 - Email matching is case-insensitive.
 - Accounts not on the list will be redirected back to the login screen with an error.
 - To add or remove access, update `ALLOWED_EMAILS` and restart the server.
+- Sign-ins last 400 days from the last visit (the longest Chrome keeps a cookie), so the Home Screen app on iPhone stays signed in between launches. Removing an address from `ALLOWED_EMAILS` signs it out on its next request; signing out on a device ends that device's session.
 
 ### Web Push / VAPID keys
 
@@ -139,6 +140,8 @@ Each browser or installed PWA registers its own subscription, and every event is
 ### Push notifications on iOS
 
 iOS requires the app to be installed as a PWA (Add to Home Screen) before push notifications are delivered. Safari 16.4+ on iOS supports Web Push for installed PWAs.
+
+Tapping a notification opens that event's page (`/events/:id`) with its snapshot. iOS doesn't show images inside the notification itself, in Safari or any other iPhone browser, so this is how to see the photo there.
 
 ### Error reporting
 

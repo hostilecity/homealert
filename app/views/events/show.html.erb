@@ -1,0 +1,39 @@
+<%
+  label = case @event.event_type
+          when "doorbell_pressed" then "Doorbell pressed"
+          when "motion_detected"  then "Motion detected"
+          when "vpn_login"        then "VPN login"
+          else @event.event_type.humanize
+          end
+  occurred = @event.occurred_at.in_time_zone
+%>
+<% content_for :title, "#{label} — HomeAlert" %>
+
+<div class="space-y-4">
+  <%= link_to root_path, class: "inline-flex items-center gap-1 text-sm text-indigo-400 hover:text-indigo-300 transition" do %>
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+    </svg>
+    All events
+  <% end %>
+
+  <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden" data-event-id="<%= @event.id %>">
+    <div class="px-5 py-4 border-b border-gray-800">
+      <h1 class="text-base font-semibold text-white"><%= label %></h1>
+      <p class="text-sm text-gray-400"><%= @event.device_name %></p>
+      <p class="mt-1 text-xs text-gray-500">
+        <time datetime="<%= occurred.iso8601 %>"><%= event_date_label(occurred.to_date) %> at <%= occurred.strftime("%-I:%M %p") %></time>
+      </p>
+    </div>
+
+    <div class="p-5">
+      <% if @event.snapshot.attached? %>
+        <%= image_tag rails_storage_proxy_path(@event.snapshot, disposition: "inline"),
+                      alt: "Snapshot from #{@event.device_name}",
+                      class: "w-full rounded-lg border border-gray-800" %>
+      <% else %>
+        <p class="text-sm text-gray-500">No snapshot for this event.</p>
+      <% end %>
+    </div>
+  </div>
+</div>

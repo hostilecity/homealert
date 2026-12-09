@@ -111,6 +111,13 @@ RSpec.describe PushNotificationJob, type: :job do
       end
     end
 
+    it "links the notification to the event's own page" do
+      described_class.perform_now(event.id)
+      expect(WebPush).to have_received(:payload_send) do |args|
+        expect(JSON.parse(args[:message])["path"]).to eq("/events/#{event.id}")
+      end
+    end
+
     it "omits the image field when the event has no snapshot attached" do
       described_class.perform_now(event.id)
       expect(WebPush).to have_received(:payload_send) do |args|

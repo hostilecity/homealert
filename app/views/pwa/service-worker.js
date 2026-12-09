@@ -46,16 +46,24 @@ self.addEventListener("notificationclick", (event) => {
 
   const path = event.notification.data?.path || "/"
 
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (new URL(client.url).pathname === path && "focus" in client) {
-          return client.focus()
+  // Reuse an open HomeAlert window, sending it to the event's page; open one
+  // only when the app isn't running. Either way the tap lands on that event.
+  event.waitUntil((async () => {
+    const clientList = await clients.matchAll({ type: "window", includeUncontrolled: true })
+    const target     = new URL(path, self.location.origin).href
+
+    for (const client of clientList) {
+      if (!("focus" in client)) continue
+      if (client.url === target) return client.focus()
+      if ("navigate" in client) {
+        try {
+          const navigated = await client.navigate(target)
+          return (navigated || client).focus()
+        } catch {
+          // Not navigable (e.g. not controlled yet) — fall through to openWindow.
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(path)
-      }
-    })
-  )
+    }
+    if (clients.openWindow) return clients.openWindow(target)
+  })())
 })

@@ -20,7 +20,7 @@ class PushNotificationJob < ApplicationJob
     payload = JSON.generate(
       title: notification_title(event),
       body:  event.device_name,
-      path:  "/",
+      path:  Rails.application.routes.url_helpers.event_path(event),
       image: snapshot_url(event)
     )
 

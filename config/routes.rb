@@ -19,6 +19,8 @@ Rails.application.routes.draw do
 
   # Events feed (AJAX, authenticated)
   get "events/feed", to: "events#feed", as: :events_feed
+  # One event with its snapshot; push notifications open this.
+  resources :events, only: :show
 
   # Push subscriptions
   resources :push_subscriptions, only: %i[create destroy]
